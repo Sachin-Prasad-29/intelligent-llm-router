@@ -38,3 +38,7 @@ class ChatResponse(BaseModel):
     selected_model: str
     classifier_model: str
     routing_reason: str
+    route_source: str
+    semantic_confidence: float
+    top_similarity: float
+    matched_examples: list[str]
