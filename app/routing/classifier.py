@@ -77,6 +77,7 @@ async def classify_query(query: str) -> ClassificationResult:
     response = await generate_response(
         model=settings.LIGHT_MODEL,
         user_message=prompt,
+        temperature=0.0,
     )
 
     # Convert the LLM's JSON response into a Python object

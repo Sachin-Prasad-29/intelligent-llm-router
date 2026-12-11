@@ -6,7 +6,8 @@ from app.core.config import settings
 
 async def generate_response(
     model: str,
-    user_message: str
+    user_message: str,
+    temperature: float = 0.2,
 ) -> str:
 
     url = f"{settings.OPENROUTER_BASE_URL}/chat/completions"
@@ -24,6 +25,7 @@ async def generate_response(
                 "content": user_message
             }
         ],
+        "temperature": temperature,
     }
 
     async with httpx.AsyncClient(timeout=60.0) as client:
