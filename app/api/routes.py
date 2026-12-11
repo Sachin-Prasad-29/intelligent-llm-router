@@ -1,9 +1,14 @@
 
 from fastapi import APIRouter, HTTPException
 import httpx
+import json
+from pydantic import ValidationError
 
 from app.schemas.chat import ChatRequest, ChatResponse
-from app.routing.rule_router import route_query
+from app.routing.classifier import (
+    classify_query,
+    select_model_tier,
+)
 from app.services.llm_client import generate_response
 from app.core.config import settings
 
@@ -14,23 +19,37 @@ router = APIRouter()
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
 
-    # Step 1: Decide which model to use
-    decision = route_query(request.message)
-
-    # Step 2: Select the model
-    selected_model = (
-        settings.LIGHT_MODEL
-        if decision.model_tier == "light"
-        else settings.POWERFUL_MODEL
-    )
-
-    print(f"Selected model: {selected_model}")
-
     try:
-        # Step 3: Generate response
+        # Step 1: Classify the incoming request
+        classification = await classify_query(request.message)
+
+        # Step 2: Select the model tier
+        model_tier = select_model_tier(
+            classification.complexity.value
+        )
+
+        # Step 3: Select the actual model
+        selected_model = (
+            settings.LIGHT_MODEL
+            if model_tier == "light"
+            else settings.POWERFUL_MODEL
+        )
+
+        # Step 4: Generate the actual response
         answer = await generate_response(
             model=selected_model,
-            user_message=request.message
+            user_message=request.message,
+        )
+
+        # Step 5: Return answer and routing metadata
+        return ChatResponse(
+            answer=answer,
+            complexity=classification.complexity,
+            task_type=classification.task_type,
+            model_tier=model_tier,
+            selected_model=selected_model,
+            classifier_model=settings.LIGHT_MODEL,
+            routing_reason=classification.reason,
         )
 
     except httpx.HTTPStatusError as exc:
@@ -45,11 +64,8 @@ async def chat(request: ChatRequest):
             detail="Unable to connect to LLM provider"
         )
 
-    # Step 4: Return response and routing metadata
-    return ChatResponse(
-        answer=answer,
-        model_tier=decision.model_tier,
-        selected_model=selected_model,
-        routing_reason=decision.reason,
-        matched_rule=decision.matched_rule
-    )
+    except (json.JSONDecodeError, ValidationError, ValueError):
+        raise HTTPException(
+            status_code=502,
+            detail="The classifier returned an invalid classification"
+        )

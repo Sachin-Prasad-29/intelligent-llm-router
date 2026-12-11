@@ -1,5 +1,29 @@
 
+from enum import Enum
 from pydantic import BaseModel, Field
+
+
+class Complexity(str, Enum):
+    SIMPLE = "SIMPLE"
+    MEDIUM = "MEDIUM"
+    COMPLEX = "COMPLEX"
+
+
+class TaskType(str, Enum):
+    GREETING = "GREETING"
+    GENERAL_QA = "GENERAL_QA"
+    TECHNICAL_EXPLANATION = "TECHNICAL_EXPLANATION"
+    CODE_GENERATION = "CODE_GENERATION"
+    DEBUGGING = "DEBUGGING"
+    SYSTEM_DESIGN = "SYSTEM_DESIGN"
+    COMPARISON = "COMPARISON"
+    OTHER = "OTHER"
+
+
+class ClassificationResult(BaseModel):
+    complexity: Complexity
+    task_type: TaskType
+    reason: str = Field(min_length=1, max_length=300)
 
 
 class ChatRequest(BaseModel):
@@ -8,7 +32,9 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     answer: str
+    complexity: Complexity
+    task_type: TaskType
     model_tier: str
     selected_model: str
+    classifier_model: str
     routing_reason: str
-    matched_rule: str
