@@ -3,7 +3,10 @@ import json
 
 from app.core.config import settings
 from app.schemas.chat import ClassificationResult
-from app.services.llm_client import generate_response
+from app.services.llm_client import (
+    generate_response_with_usage,
+    LLMUsageTracker,
+)
 
 
 CLASSIFIER_PROMPT = """
@@ -70,24 +73,30 @@ USER REQUEST:
 """
 
 
-async def classify_query(query: str) -> ClassificationResult:
+async def classify_query(
+    query: str,
+    usage_tracker: LLMUsageTracker | None = None,
+) -> ClassificationResult:
 
     prompt = CLASSIFIER_PROMPT + query
 
-    response = await generate_response(
+    response = await generate_response_with_usage(
         model=settings.LIGHT_MODEL,
         user_message=prompt,
         temperature=0.0,
     )
 
+    # Track classifier token usage, cost, and latency
+    if usage_tracker is not None:
+        usage_tracker.add(response)
+
     # Convert the LLM's JSON response into a Python object
-    result = json.loads(response)
+    result = json.loads(response.answer)
 
     # Validate the classification using Pydantic
     classification = ClassificationResult.model_validate(result)
 
     return classification
-
 
 
 def select_model_tier(complexity: str) -> str:
