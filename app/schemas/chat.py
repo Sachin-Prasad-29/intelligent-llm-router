@@ -42,3 +42,14 @@ class ChatResponse(BaseModel):
     semantic_confidence: float
     top_similarity: float
     matched_examples: list[str]
+    execution_strategy: str
+    initial_model: str
+    escalated: bool
+    evaluation_score: float | None = None
+    evaluation_reason: str | None = None
+
+
+class EvaluationResult(BaseModel):
+    is_acceptable: bool
+    score: float = Field(ge=0.0, le=1.0)
+    reason: str = Field(min_length=1, max_length=500)
